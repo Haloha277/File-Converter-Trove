@@ -222,7 +222,8 @@ async function processQueue() {
     if(signal.aborted){item.status='cancelled';continue;}
     item.status='processing';item.progress=0;render();
     try {
-      let lastProgressPaint=0;\n    const progress=value=>{item.progress=value;const now=Date.now();if(now-lastProgressPaint>250){lastProgressPaint=now;render();}};
+      let lastProgressPaint=0;
+      const progress=value=>{item.progress=value;const now=Date.now();if(now-lastProgressPaint>250){lastProgressPaint=now;render();}};
       let result;
       if(item.isZip)result=await convertZip(item.file,options,signal);
       else result=await runConversion(item.file,options,signal,value=>{progress(value);});
