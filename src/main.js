@@ -2,10 +2,11 @@ import JSZip from 'jszip';
 import { convertImage } from './core/image-engine.js';
 import { convertDocument, getDocumentTargets } from './core/document-engine.js';
 import { convertAudio } from './core/audio-engine.js';
+import { convertOfficeRemote, isOfficeFallbackAvailable, requiresRemoteOfficePdf } from './core/remote-engine.js';
 import { detectCategory, validateFile, formatBytes, downloadBlob, extensionOf, safeBaseName } from './core/file-utils.js';
 import './styles.css';
 
-const state = { category:'image', queue:[], busy:false, cancelController:null, cancelled:false };
+const state = { category:'image', queue:[], busy:false, cancelController:null, cancelled:false, remoteConsent:false };
 const app = document.querySelector('#app');
 const MAX_QUEUE = 20;
 const MAX_ARCHIVE_FILES = 200;
@@ -45,7 +46,7 @@ function targetsForQueue() {
   if (!state.queue.length) return formats[state.category];
   if (state.category==='image') return formats.image;
   if (state.category==='audio') return formats.audio;
-  const candidates = state.queue.filter(item=>!item.isZip).map(item=>getDocumentTargets(item.file));
+  const candidates = state.queue.filter(item=>!item.isZip).map(item=>getDocumentTargets(item.file,isOfficeFallbackAvailable));
   if (!candidates.length) return formats.document;
   return formats.document.filter(format=>candidates.every(targets=>targets.includes(format)));
 }
@@ -73,6 +74,8 @@ function render() {
         </div>`).join('')}
     </div>`:'';
   const outputFormats=targets.length?targets.map(format=>'<option value="'+format+'" '+(chosenFormat===format?'selected':'')+'>'+format.toUpperCase()+'</option>').join(''):'<option value="">No compatible conversion</option>';
+  const needsRemoteConsent=state.category==='document'&&chosenFormat==='pdf'&&state.queue.some(item=>!item.isZip&&requiresRemoteOfficePdf(item.file));
+  const showRemoteConsent=isOfficeFallbackAvailable&&state.category==='document'&&(state.queue.some(item=>item.isZip||requiresRemoteOfficePdf(item.file)));
   app.innerHTML=`
     <div class="shell">
       <header class="topbar">
@@ -112,10 +115,11 @@ function render() {
                 <label class="field"><span>Sample rate</span><select id="sample-rate" ${state.busy?'disabled':''}><option value="">Original</option><option value="22050">22.05 kHz</option><option value="44100">44.1 kHz</option><option value="48000">48 kHz</option><option value="96000">96 kHz</option></select></label>
                 <label class="field"><span>Channels</span><select id="channels" ${state.busy?'disabled':''}><option value="">Original</option><option value="1">Mono</option><option value="2">Stereo</option></select></label>
               `:''}
-              ${state.category==='document'?'<p class="format-note">Format output otomatis dibatasi pada kombinasi yang didukung untuk semua file terpilih. PDF scan/OCR dan konversi Office dengan layout penuh belum tersedia.</p>':''}
+              ${state.category==='document'?'<p class="format-note">Format output otomatis dibatasi pada kombinasi yang didukung untuk semua file terpilih. PDF scan/OCR belum tersedia.</p>':''}
             </div>
+            ${showRemoteConsent?'<label class="remote-consent"><input id="remote-consent" type="checkbox" '+(state.remoteConsent?'checked':'')+' '+(state.busy?'disabled':'')+'/><span><b>Izinkan pemrosesan server untuk dokumen yang memerlukannya.</b><small>File terkait akan diunggah hanya setelah persetujuan ini. Maksimal 30 MB; file sementara dihapus setelah konversi.</small></span></label>':''}
             <div class="action-row">
-              <button class="convert-button" id="convert" ${!state.queue.some(item=>item.status==='queued')||state.busy||!targets.length?'disabled':''}><span>Convert files</span>${icon('arrow')}</button>
+              <button class="convert-button" id="convert" ${!state.queue.some(item=>item.status==='queued')||state.busy||!targets.length||(needsRemoteConsent&&!state.remoteConsent)?'disabled':''}><span>Convert files</span>${icon('arrow')}</button>
               ${state.busy?'<button class="cancel-button" id="cancel">'+icon('stop')+' Cancel</button>':''}
             </div>
             ${state.busy?'<div class="overall-progress"><div class="progress-meta"><span>PROCESSING '+done+' / '+state.queue.length+'</span><b>'+Math.round(done/state.queue.length*100)+'%</b></div><div class="progress-track"><i style="width:'+Math.round(done/state.queue.length*100)+'%"></i></div></div>':''}
@@ -147,7 +151,8 @@ function bind() {
   document.querySelector('#height')?.addEventListener('input',event=>state.height=event.target.value);
   document.querySelector('#flip-x')?.addEventListener('change',event=>state.flipX=event.target.checked);
   document.querySelector('#flip-y')?.addEventListener('change',event=>state.flipY=event.target.checked);
-  document.querySelector('#format')?.addEventListener('change',event=>state.selectedFormat=event.target.value);
+  document.querySelector('#format')?.addEventListener('change',event=>{state.selectedFormat=event.target.value;render();});
+  document.querySelector('#remote-consent')?.addEventListener('change',event=>{state.remoteConsent=event.target.checked;render();});
   document.querySelector('#convert')?.addEventListener('click',processQueue);
   document.querySelector('#cancel')?.addEventListener('click',()=>{state.cancelled=true;state.cancelController?.abort();});
   document.querySelectorAll('[data-download]').forEach(button=>button.addEventListener('click',()=>{const item=state.queue[Number(button.dataset.download)];if(item?.result)downloadBlob(item.result.blob,item.result.filename);}));
@@ -204,7 +209,13 @@ async function convertZip(file,options,signal) {
 async function runConversion(file,options,signal,onProgress) {
   if(signal.aborted)throw new DOMException('Konversi dibatalkan.','AbortError');
   if(state.category==='image')return convertImage(file,options);
-  if(state.category==='document')return convertDocument(file,options);
+  if(state.category==='document'){
+    if(options.format==='pdf'&&requiresRemoteOfficePdf(file)){
+      if(!state.remoteConsent)throw new Error('Persetujuan upload ke server belum diberikan.');
+      return convertOfficeRemote(file,signal);
+    }
+    return convertDocument(file,options);
+  }
   if(state.category==='audio')return convertAudio(file,options,onProgress,signal);
   throw new Error('Kategori tidak dikenal.');
 }
