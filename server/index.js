@@ -4,7 +4,7 @@ import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import multer from 'multer';
 import { spawn } from 'node:child_process';
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -60,7 +60,7 @@ function validateSignature(buffer,extension){
   if(zipLike&&!zip)throw new Error('Isi file tidak cocok dengan ekstensi dokumen ZIP Office/ODF.');
   if(oleLike&&!ole)throw new Error('Isi file tidak cocok dengan format Office lama.');
   if(extension==='rtf'&&!rtf)throw new Error('Isi file tidak cocok dengan format RTF.');
-  if(textLike&&buffer.includes(0))throw new Error('File teks memiliki byte biner yang tidak valid.');
+  if(textLike){\n    if(buffer.includes(0))throw new Error('File teks memiliki byte biner yang tidak valid.');\n    try{new TextDecoder('utf-8',{fatal:true}).decode(buffer);}catch{throw new Error('File teks harus menggunakan UTF-8 yang valid.');}\n  }
 }
 function runLibreOffice(inputPath,outputDir,profileDir){
   return new Promise((resolve,reject)=>{
@@ -101,7 +101,7 @@ app.post('/api/convert/office',limiter,(req,res,next)=>{
       const outputName=cleanName(path.basename(req.file.originalname,path.extname(req.file.originalname)))+'.pdf';
       res.set({
         'Content-Type':'application/pdf',
-        'Content-Disposition':'attachment; filename="'+outputName+'"',
+        'Content-Disposition':'attachment; filename="file.pdf"; filename*=UTF-8\'\' '+encodeURIComponent(outputName),
         'Content-Length':String(pdf.length),
         'Cache-Control':'no-store, max-age=0',
         'X-Content-Type-Options':'nosniff',
