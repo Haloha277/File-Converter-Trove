@@ -62,3 +62,22 @@ All input files are processed in the browser. The app does not upload files to a
 - ZIP entry count, expanded-size, and compression-ratio checks.
 - Unsupported conversion pairs fail instead of merely changing the filename.
 - This is a browser-side utility, not a malware scanner. Do not open files from untrusted sources just because they were converted.
+
+
+## Optional server fallback (hybrid mode)
+
+The separate Express service in \`server/index.js\` uses LibreOffice for office-to-PDF conversions that are not practical in the browser. It is designed for a Railway Docker deployment.
+
+- Browser processing remains the default; no automatic upload is performed.
+- The API requires the explicit \`X-File-Upload-Consent: true\` header.
+- Configure \`ALLOWED_ORIGINS\` with the exact frontend origins before exposing the service.
+- Maximum upload: 30 MB; maximum PDF output: 100 MB; two concurrent conversions; 75-second conversion timeout; 10 requests per 15 minutes per IP.
+- Temporary files and the LibreOffice profile are deleted after each request.
+- Health endpoint: \`GET /health\`.
+- Conversion endpoint: \`POST /api/convert/office\` (multipart field \`file\`; PDF output only).
+
+Docker deployment:
+\`\`\`bash
+docker build -t file-converter-office .
+docker run --rm -p 8080:8080 -e ALLOWED_ORIGINS=https://your-frontend.example file-converter-office
+\`\`\`
