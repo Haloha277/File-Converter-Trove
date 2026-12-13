@@ -102,7 +102,7 @@ app.post('/api/convert/office',limiter,(req,res,next)=>{
       const pdf=await readFile(outputPath);
       if(pdf.subarray(0,5).toString('ascii')!=='%PDF-')throw new Error('Output dari LibreOffice bukan PDF yang valid.');
       const outputName=cleanName(path.basename(req.file.originalname,path.extname(req.file.originalname)))+'.pdf';
-      const headerName=outputName.replace(/[^\\x20-\\x7E]/g,'_').replace(/["\\\\]/g,'_');
+      const headerName=[...outputName].map(char=>{const code=char.charCodeAt(0);return code<32||code>126?'_':char;}).join('').replaceAll('"','_').replaceAll('\\','_');
       res.set({
         'Content-Type':'application/pdf',
         'Content-Disposition':'attachment; filename="file.pdf"; filename*=UTF-8\'\' '+encodeURIComponent(outputName),
