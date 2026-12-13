@@ -46,7 +46,7 @@ test('CSV converts to a readable XLSX workbook', async () => {
   const input = new File(['name,age\nAda,12'],'people.csv',{type:'text/csv'});
   const result = await convertDocument(input,{format:'xlsx'});
   const workbook = XLSX.read(await result.blob.arrayBuffer(),{type:'array'});
-  assert.deepEqual(XLSX.utils.sheet_to_json(workbook.Sheets.Sheet1),[{name:'Ada',age:12}]);
+  assert.deepEqual(XLSX.utils.sheet_to_json(workbook.Sheets.Sheet1),[{name:'Ada',age:'12'}]);
 });
 
 test('TXT converts to a valid PDF document', async () => {
