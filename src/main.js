@@ -202,7 +202,7 @@ async function convertZip(file,options,signal) {
       const base=dot>0?converted.filename.slice(0,dot):converted.filename;
       const ext=dot>0?converted.filename.slice(dot):'';
       let uniqueName=converted.filename, suffix=2;
-      while(usedNames.has(uniqueName.toLowerCase()))uniqueName=base+'-'+suffix+++ext;
+      while(usedNames.has(uniqueName.toLowerCase()))uniqueName=base+'-'+(suffix++)+ext;
       usedNames.add(uniqueName.toLowerCase());
       outputZip.file(uniqueName,converted.blob);
       convertedCount++;
