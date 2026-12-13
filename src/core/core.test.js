@@ -30,6 +30,13 @@ test('document registry exposes only supported pairs', () => {
   assert.deepEqual(getDocumentTargets(new File(['x'],'legacy.doc')), []);
 });
 
+
+test('Office-to-PDF is offered only when the remote fallback is configured', () => {
+  const docx = new File(['x'],'report.docx');
+  assert.deepEqual(getDocumentTargets(docx), ['txt','html']);
+  assert.deepEqual(getDocumentTargets(docx,true), ['txt','html','pdf']);
+});
+
 test('CSV converts to JSON with headers', async () => {
   const input = new File(['name,age\nAda,12\nLinus,13'], 'people.csv', { type:'text/csv' });
   const result = await convertDocument(input,{format:'json'});
