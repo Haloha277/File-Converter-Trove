@@ -181,6 +181,7 @@ async function convertZip(file,options,signal) {
   let total=0;
   const outputZip=new JSZip();
   let convertedCount=0;
+  const usedNames=new Set();
   for(const [path,entry] of entries) {
     if(signal.aborted)throw new DOMException('Konversi dibatalkan.','AbortError');
     if(extensionOf(path)==='zip')continue;
@@ -197,7 +198,13 @@ async function convertZip(file,options,signal) {
     if(detectCategory(nested)!==state.category)continue;
     try {
       const converted=await runConversion(nested,options,signal);
-      outputZip.file(converted.filename,converted.blob);
+      const dot=converted.filename.lastIndexOf('.');
+      const base=dot>0?converted.filename.slice(0,dot):converted.filename;
+      const ext=dot>0?converted.filename.slice(dot):'';
+      let uniqueName=converted.filename, suffix=2;
+      while(usedNames.has(uniqueName.toLowerCase()))uniqueName=base+'-'+suffix+++ext;
+      usedNames.add(uniqueName.toLowerCase());
+      outputZip.file(uniqueName,converted.blob);
       convertedCount++;
     } catch(error) {
       if(error.name==='AbortError')throw error;
