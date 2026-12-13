@@ -3,6 +3,20 @@ import * as XLSX from 'xlsx';
 import mammoth from 'mammoth/mammoth.browser.js';
 import { safeBaseName, extensionOf } from './file-utils.js';
 
+
+const DOCUMENT_TARGETS = {
+  csv:['json','xlsx','csv'], tsv:['json','xlsx','csv'],
+  json:['csv','xlsx','txt'],
+  xlsx:['csv','json','xlsx'], xls:['csv','json','xlsx'],
+  docx:['txt','html'], txt:['pdf'], pdf:['pdf'],
+  html:['txt'], md:['html','txt'], xml:['json','txt'],
+  yaml:['txt'], yml:['txt'], rtf:['txt']
+};
+
+export function getDocumentTargets(file) {
+  return DOCUMENT_TARGETS[extensionOf(file.name)] || [];
+}
+
 function parseDelimited(text, preferred) {
   const firstLine = text.split(/\r?\n/, 1)[0] || '';
   const delimiter = preferred || [',', ';', '\t'].sort((a, b) => firstLine.split(b).length - firstLine.split(a).length)[0];
