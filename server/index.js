@@ -60,7 +60,10 @@ function validateSignature(buffer,extension){
   if(zipLike&&!zip)throw new Error('Isi file tidak cocok dengan ekstensi dokumen ZIP Office/ODF.');
   if(oleLike&&!ole)throw new Error('Isi file tidak cocok dengan format Office lama.');
   if(extension==='rtf'&&!rtf)throw new Error('Isi file tidak cocok dengan format RTF.');
-  if(textLike){\n    if(buffer.includes(0))throw new Error('File teks memiliki byte biner yang tidak valid.');\n    try{new TextDecoder('utf-8',{fatal:true}).decode(buffer);}catch{throw new Error('File teks harus menggunakan UTF-8 yang valid.');}\n  }
+  if(textLike){
+    if(buffer.includes(0))throw new Error('File teks memiliki byte biner yang tidak valid.');
+    try{new TextDecoder('utf-8',{fatal:true}).decode(buffer);}catch{throw new Error('File teks harus menggunakan UTF-8 yang valid.');}
+  }
 }
 function runLibreOffice(inputPath,outputDir,profileDir){
   return new Promise((resolve,reject)=>{
@@ -99,6 +102,7 @@ app.post('/api/convert/office',limiter,(req,res,next)=>{
       const pdf=await readFile(outputPath);
       if(pdf.subarray(0,5).toString('ascii')!=='%PDF-')throw new Error('Output dari LibreOffice bukan PDF yang valid.');
       const outputName=cleanName(path.basename(req.file.originalname,path.extname(req.file.originalname)))+'.pdf';
+      const headerName=outputName.replace(/[^\\x20-\\x7E]/g,'_').replace(/["\\\\]/g,'_');
       res.set({
         'Content-Type':'application/pdf',
         'Content-Disposition':'attachment; filename="file.pdf"; filename*=UTF-8\'\' '+encodeURIComponent(outputName),
