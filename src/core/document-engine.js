@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import * as XLSX from 'xlsx';
-import mammoth from 'mammoth/mammoth.browser';
+import mammoth from 'mammoth/mammoth.browser.js';
 import { safeBaseName, extensionOf } from './file-utils.js';
 
 async function textFile(file) {
