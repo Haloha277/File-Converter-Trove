@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  frontend:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,3 +22,31 @@ jobs:
       - run: npm run check:server
       - run: npm test
       - run: npm run build
+
+  office-fallback:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build LibreOffice fallback container
+        run: docker build -t trove-office-fallback .
+      - name: Verify health, consent, CORS, and real PDF conversion
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run -d --name trove-office-test -p 8080:8080 -e ALLOWED_ORIGINS=http://localhost:5173 trove-office-fallback
+          trap 'docker rm -f trove-office-test >/dev/null 2>&1 || true' EXIT
+          healthy=0
+          for attempt in $(seq 1 45); do
+            if curl -fsS http://localhost:8080/health >/tmp/health.json; then healthy=1; break; fi
+            sleep 2
+          done
+          if [ "$healthy" -ne 1 ]; then docker logs trove-office-test; exit 1; fi
+          grep -q '"ok":true' /tmp/health.json
+          printf 'File Converter Trove integration test.\nSecond line.' >/tmp/trove-sample.txt
+          consent_status=$(curl -sS -o /tmp/no-consent.json -w '%{http_code}' -F 'file=@/tmp/trove-sample.txt' http://localhost:8080/api/convert/office)
+          test "$consent_status" = "428"
+          cors_status=$(curl -sS -o /tmp/cors-error.json -w '%{http_code}' -H 'Origin: https://not-allowed.example' http://localhost:8080/health)
+          test "$cors_status" = "403"
+          curl -fsS -H 'X-File-Upload-Consent: true' -F 'file=@/tmp/trove-sample.txt' -o /tmp/trove-sample.pdf http://localhost:8080/api/convert/office
+          test "$(head -c 5 /tmp/trove-sample.pdf)" = '%PDF-'
+          test "$(stat -c '%s' /tmp/trove-sample.pdf)" -gt 100
