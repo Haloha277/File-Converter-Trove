@@ -19,7 +19,7 @@ test('category detection classifies image, document, and audio files', () => {
 
 test('file validation rejects empty and oversized files', () => {
   assert.throws(()=>validateFile(new File([], 'empty.txt')), /kosong/);
-  assert.throws(()=>validateFile(new File([new Uint8Array(250*1024*1024+1)], 'large.bin')), /250 MB/);
+  const oversized = Object.create(File.prototype);\n  Object.defineProperties(oversized,{size:{value:250*1024*1024+1},name:{value:'large.bin'}});\n  assert.throws(()=>validateFile(oversized), /250 MB/);
 });
 
 test('document registry exposes only supported pairs', () => {
