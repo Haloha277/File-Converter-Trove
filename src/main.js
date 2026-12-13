@@ -74,7 +74,7 @@ function render() {
         </div>`).join('')}
     </div>`:'';
   const outputFormats=targets.length?targets.map(format=>'<option value="'+format+'" '+(chosenFormat===format?'selected':'')+'>'+format.toUpperCase()+'</option>').join(''):'<option value="">No compatible conversion</option>';
-  const needsRemoteConsent=state.category==='document'&&chosenFormat==='pdf'&&state.queue.some(item=>!item.isZip&&requiresRemoteOfficePdf(item.file));
+  const needsRemoteConsent=state.category==='document'&&chosenFormat==='pdf'&&state.queue.some(item=>item.isZip||requiresRemoteOfficePdf(item.file));
   const showRemoteConsent=isOfficeFallbackAvailable&&state.category==='document'&&(state.queue.some(item=>item.isZip||requiresRemoteOfficePdf(item.file)));
   app.innerHTML=`
     <div class="shell">
@@ -136,7 +136,7 @@ function render() {
 function bind() {
   document.querySelectorAll('[data-category]').forEach(button=>button.addEventListener('click',()=>{
     if(state.busy)return;
-    state.category=button.dataset.category;state.queue=[];state.selectedFormat=null;render();
+    state.category=button.dataset.category;state.queue=[];state.selectedFormat=null;state.remoteConsent=false;render();
   }));
   const input=document.querySelector('#file-input');
   input.addEventListener('change',()=>addFiles([...input.files]));
