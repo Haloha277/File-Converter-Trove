@@ -169,7 +169,7 @@ function addFiles(files) {
   render();
 }
 async function convertZip(file,options,signal) {
-  const zip=await JSZip.loadAsync(file,{checkCRC32:true});
+  const zip=await JSZip.loadAsync(file);
   const entries=Object.entries(zip.files).filter(([path,entry])=>!entry.dir&&!path.startsWith('__MACOSX/')&&!path.split('/').pop().startsWith('.'));
   if(entries.length>MAX_ARCHIVE_FILES)throw new Error('Arsip berisi terlalu banyak file (maksimal '+MAX_ARCHIVE_FILES+').');
   let total=0;
@@ -222,7 +222,7 @@ async function processQueue() {
     if(signal.aborted){item.status='cancelled';continue;}
     item.status='processing';item.progress=0;render();
     try {
-      const progress=value=>{item.progress=value;};
+      let lastProgressPaint=0;\n    const progress=value=>{item.progress=value;const now=Date.now();if(now-lastProgressPaint>250){lastProgressPaint=now;render();}};
       let result;
       if(item.isZip)result=await convertZip(item.file,options,signal);
       else result=await runConversion(item.file,options,signal,value=>{progress(value);});
