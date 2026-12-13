@@ -14,7 +14,7 @@ export function formatBytes(bytes) {
 }
 
 export function safeBaseName(name) {
-  return name.replace(/\\.[^.]+$/, '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 120) || 'converted-file';
+  return name.replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 120) || 'converted-file';
 }
 
 export function extensionOf(name) {
