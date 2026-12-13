@@ -1,15 +1,6 @@
 # File Converter Trove
 
-A local-first file conversion workspace for images, documents, and audio.
-
-## Stack
-- Vite + vanilla JavaScript (ES modules)
-- Canvas API for browser-native image conversion
-- SheetJS for spreadsheet and delimited-data conversion
-- Mammoth for DOCX text/HTML extraction
-- pdf-lib for PDF creation and manipulation
-- FFmpeg.wasm for browser-based audio conversion
-- JSZip for ZIP archives and batch downloads
+A local-first browser workspace for converting image, document, spreadsheet, and audio files.
 
 ## Run locally
 ```bash
@@ -17,25 +8,57 @@ npm install
 npm run dev
 ```
 
-## Production build
+Production build and tests:
 ```bash
+npm test
 npm run build
 npm run preview
 ```
 
+## Architecture
+- Vite + vanilla JavaScript ES modules.
+- Image conversion uses the browser Image/Canvas APIs.
+- Document conversion uses pdf-lib, Mammoth, and SheetJS.
+- Audio conversion uses FFmpeg.wasm. The WebAssembly runtime is loaded on first audio conversion.
+- ZIP extraction and result packaging use JSZip.
+- No application backend is required for the currently implemented conversions.
+
 ## Privacy
-Processing is local-first. Files are not sent to a Trove server. Audio conversion downloads the FFmpeg WebAssembly runtime on first use; the audio file itself remains in the browser. No analytics or file-content history is stored.
+All input files are processed in the browser. The app does not upload files to a Trove server and does not persist file contents or conversion history. Loading FFmpeg.wasm requires downloading its runtime assets from the configured CDN; the audio file itself stays in the browser.
 
-## Current conversion coverage
-- Images: PNG, JPEG, WebP, and AVIF when the current browser supports decoding and encoding.
-- Documents: CSV/TSV, JSON, XLSX/XLS, DOCX text/HTML extraction, text-to-PDF, and selected text/markup conversions.
-- Audio: formats supported by the bundled FFmpeg.wasm runtime and its codecs.
-- ZIP: extracts compatible files for conversion and packages converted results for download.
+## Implemented conversions
 
-Unsupported combinations are rejected instead of returning a mislabeled output. Browser codec support and large-file performance vary by device.
+### Image
+- Input formats depend on browser image decoding support.
+- Output: PNG, JPEG, WebP, and AVIF when the browser has the corresponding encoder.
+- Resize by maximum width/height, quality adjustment, rotation, horizontal/vertical flip.
+- Animated GIFs are flattened to the browser-decoded frame; animation is not preserved.
+- HEIC/HEIF, TIFF, and some camera formats may not decode in the current browser.
 
-## Limits
-- Maximum input size is currently 250 MB per file.
-- Animated GIF, HEIC/HEIF, TIFF, and some proprietary formats may require decoders not available in the browser.
-- DOCX layout is not preserved when extracting to text or HTML.
-- Scanned PDF OCR and office-layout-perfect PDF conversions are not currently provided.
+### Document and spreadsheet
+- CSV/TSV -> JSON, XLSX, CSV.
+- JSON array of objects -> CSV, XLSX, TXT.
+- XLSX/XLS -> CSV, JSON, XLSX (first worksheet for CSV/JSON).
+- DOCX -> TXT or HTML extraction (layout fidelity is not preserved).
+- TXT -> PDF.
+- PDF -> PDF normalization.
+- HTML -> TXT; Markdown -> HTML/TXT; XML -> JSON/TXT; YAML/RTF -> TXT.
+- PDF OCR, PDF-to-editable-DOCX, full-fidelity office rendering, and DOC/DOCX/PPTX/ODT-to-PDF are not implemented.
+
+### Audio
+- Input and output depend on codecs included in the FFmpeg.wasm runtime.
+- Output targets: MP3, WAV, FLAC, OGG, Opus, AAC, M4A, AIFF.
+- Optional bitrate, sample rate, and channel settings.
+- Conversion can be memory-intensive and slower on mobile devices.
+
+### ZIP
+- Converts compatible files inside an archive and packages converted outputs into a new ZIP.
+- Nested ZIP files are skipped.
+- Limits: 200 archive entries, 150 MB per uncompressed entry, 500 MB total uncompressed content, and 250 MB per uploaded file.
+- Unsupported or failed files are skipped; the app reports an error if no compatible files can be converted.
+
+## Security and limits
+- File size and filename validation before queueing.
+- ZIP entry count, expanded-size, and compression-ratio checks.
+- Unsupported conversion pairs fail instead of merely changing the filename.
+- This is a browser-side utility, not a malware scanner. Do not open files from untrusted sources just because they were converted.
