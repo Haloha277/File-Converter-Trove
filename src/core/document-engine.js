@@ -4,6 +4,8 @@ import mammoth from 'mammoth/mammoth.browser.js';
 import { safeBaseName, extensionOf } from './file-utils.js';
 
 
+export const REMOTE_OFFICE_EXTENSIONS = new Set(['doc','docx','odt','rtf','xls','xlsx','ods','ppt','pptx','odp','csv','tsv','html']);
+
 const DOCUMENT_TARGETS = {
   csv:['json','xlsx','csv'], tsv:['json','xlsx','csv'],
   json:['csv','xlsx','txt'],
@@ -13,8 +15,11 @@ const DOCUMENT_TARGETS = {
   yaml:['txt'], yml:['txt'], rtf:['txt']
 };
 
-export function getDocumentTargets(file) {
-  return DOCUMENT_TARGETS[extensionOf(file.name)] || [];
+export function getDocumentTargets(file, remoteAvailable = false) {
+  const ext=extensionOf(file.name);
+  const targets=[...(DOCUMENT_TARGETS[ext]||[])];
+  if(remoteAvailable&&REMOTE_OFFICE_EXTENSIONS.has(ext)&&!targets.includes('pdf'))targets.push('pdf');
+  return targets;
 }
 
 function parseDelimited(text, preferred) {
