@@ -1,0 +1,117 @@
+openapi: 3.1.0
+info:
+  title: File Converter Trove Office Fallback API
+  version: 1.0.0
+  description: >
+    Optional server-side Office-to-PDF fallback. Browser-side conversion remains
+    the default. The client must obtain explicit user consent before sending a file.
+servers:
+  - url: https://YOUR-RAILWAY-DOMAIN
+    description: Replace with the deployed Railway service URL.
+paths:
+  /health:
+    get:
+      operationId: healthCheck
+      summary: Check service availability
+      responses:
+        "200":
+          description: Service is running.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, service]
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                  service:
+                    type: string
+                    const: file-converter-office-fallback
+  /api/convert/office:
+    post:
+      operationId: convertOfficeToPdf
+      summary: Convert a supported office document to PDF
+      description: >
+        Only call after the user explicitly consents to uploading this file.
+        The API does not persist uploads; temporary files are removed after processing.
+      parameters:
+        - in: header
+          name: X-File-Upload-Consent
+          required: true
+          schema:
+            type: string
+            const: "true"
+          description: Required explicit-consent signal from the client.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: One supported Office/ODF or text document, maximum 30 MB.
+      responses:
+        "200":
+          description: Converted PDF file.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            X-Conversion-Engine:
+              schema:
+                type: string
+                const: LibreOffice
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: Invalid request, unsupported extension, or invalid input signature.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Origin is not in the configured CORS allowlist.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: Upload exceeds the 30 MB limit.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Document conversion failed or output PDF was invalid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "428":
+          description: Explicit upload consent header is missing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate or concurrency limit reached.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+components:
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
